@@ -1,0 +1,327 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'mehararif210@gmail.com';
+    }
+
+    function hasRoleDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function roleDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerifiedUser() && hasRoleDoc() && roleDoc().role == 'admin' && roleDoc().status == 'active');
+    }
+
+    function isStaffOrAdmin() {
+      return isBootstrappedAdmin() || (isVerifiedUser() && hasRoleDoc() && (roleDoc().role == 'admin' || roleDoc().role == 'staff') && roleDoc().status == 'active');
+    }
+
+    // Entity validation blueprints
+    function isValidVehicle(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'make', 'model', 'year', 'dailyRate', 'category',
+          'seats', 'fuelType', 'transmission', 'bodyType', 'color', 'city',
+          'engine', 'status', 'featured', 'imageUrl', 'description',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'make', 'model', 'year', 'dailyRate', 'category',
+          'seats', 'fuelType', 'transmission', 'bodyType', 'color', 'city',
+          'engine', 'status', 'featured', 'imageUrl', 'description',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.make is string && data.make.size() >= 2 && data.make.size() <= 60
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 60
+        && data.year is int && data.year >= 1980 && data.year <= 2030
+        && data.dailyRate is number && data.dailyRate > 0 && data.dailyRate <= 10000000
+        && data.category in ['Luxury & Premium Cars', 'SUV & 4x4 Collection', 'Economy & Family Cars', 'Special Vehicles']
+        && data.seats is int && data.seats >= 2 && data.seats <= 20
+        && data.fuelType in ['Petrol', 'Hybrid', 'Diesel', 'Electric']
+        && data.transmission in ['Automatic', 'Manual']
+        && data.bodyType in ['Luxury Sedan', 'Sports Coupe', 'SUV', '4x4 Pickup', 'Compact', 'Limousine']
+        && data.color is string && data.color.size() >= 2 && data.color.size() <= 40
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.engine is string && data.engine.size() >= 2 && data.engine.size() <= 60
+        && data.status in ['Available', 'Booked', 'Maintenance']
+        && data.featured is bool
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 250000
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 2000
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'status', 'permissions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'phone', 'role', 'status', 'permissions', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.role in ['customer', 'staff', 'admin']
+        && data.status in ['active', 'suspended']
+        && data.permissions is list && data.permissions.size() <= 10
+        && (data.permissions.size() == 0 || data.permissions[0] is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'id', 'vehicleId', 'vehicleName', 'userId', 'customerName',
+          'customerPhone', 'pickupLocation', 'destination', 'pickupDate',
+          'returnDate', 'rentalDuration', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'vehicleId', 'vehicleName', 'userId', 'customerName',
+          'customerPhone', 'pickupLocation', 'destination', 'pickupDate',
+          'returnDate', 'rentalDuration', 'driveOption', 'requirements', 'estimatedRate',
+          'status', 'assignedTo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.vehicleId)
+        && isValidId(data.userId)
+        && data.vehicleName is string && data.vehicleName.size() >= 2 && data.vehicleName.size() <= 120
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 30
+        && data.pickupLocation is string && data.pickupLocation.size() >= 2 && data.pickupLocation.size() <= 160
+        && data.destination is string && data.destination.size() >= 2 && data.destination.size() <= 160
+        && data.pickupDate is string && data.pickupDate.size() >= 4 && data.pickupDate.size() <= 40
+        && data.returnDate is string && data.returnDate.size() >= 4 && data.returnDate.size() <= 40
+        && data.rentalDuration is string && data.rentalDuration.size() >= 1 && data.rentalDuration.size() <= 60
+        && (!('driveOption' in data) || data.driveOption in ['With Driver', 'Without Driver'])
+        && (!('requirements' in data) || (data.requirements is string && data.requirements.size() <= 1000))
+        && (!('estimatedRate' in data) || (data.estimatedRate is number && data.estimatedRate >= 0 && data.estimatedRate <= 50000000))
+        && data.status in ['Pending', 'Confirmed', 'Completed', 'Cancelled']
+        && (!('assignedTo' in data) || (data.assignedTo is string && data.assignedTo.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'id', 'recipientUid', 'targetScope', 'actorUid', 'title',
+          'message', 'category', 'read', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'recipientUid', 'targetScope', 'actorUid', 'title',
+          'message', 'category', 'read', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128
+        && data.targetScope in ['user', 'admin']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 400
+        && data.category in ['booking', 'fleet', 'access', 'system']
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'id', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.targetType in ['vehicle', 'user', 'booking', 'settings']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    // Vehicles collection: public rental fleet catalog, staff/admin managed
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId);
+      allow list: if resource.data.status in ['Available', 'Booked', 'Maintenance'];
+      allow create: if isVerifiedUser()
+        && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().id == vehicleId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isStaffOrAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isStaffOrAdmin()
+        && (
+          isAdmin()
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'make', 'model', 'year', 'dailyRate', 'category',
+            'seats', 'fuelType', 'transmission', 'bodyType', 'color', 'city',
+            'engine', 'status', 'featured', 'imageUrl', 'description', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(vehicleId) && isAdmin();
+    }
+
+    // Users collection: PII isolated per user or admin
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin() || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().role == 'admin' && incoming().status == 'active')
+          || (incoming().role == 'customer' && incoming().status == 'active' && incoming().permissions.size() <= 1)
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'role', 'status', 'permissions', 'updatedAt']))
+          || (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser() && isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // Bookings collection: rental requests (guest or signed-in create; PII read restricted to owner/staff/admin)
+    match /bookings/{bookingId} {
+      allow get: if isVerifiedUser() && isValidId(bookingId) && (resource.data.userId == request.auth.uid || isStaffOrAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin() || isStaffOrAdmin());
+      allow create: if isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().id == bookingId
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().userId == 'guest'
+          || (isVerifiedUser() && incoming().userId == request.auth.uid)
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().id == existing().id
+        && incoming().vehicleId == existing().vehicleId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedTo', 'pickupDate', 'returnDate', 'rentalDuration', 'driveOption', 'requirements', 'updatedAt']))
+          || (isStaffOrAdmin() && (existing().status == 'Pending' || existing().status == 'Confirmed') && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedTo', 'updatedAt']))
+          || (request.auth.uid == existing().userId && existing().status == 'Pending' && incoming().status == 'Pending' && incoming().diff(existing()).affectedKeys().hasOnly(['pickupDate', 'returnDate', 'rentalDuration', 'driveOption', 'requirements', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser() && isValidId(bookingId) && isAdmin();
+    }
+
+    // Notifications collection: real-time alerts scoped to recipient or admin team
+    match /notifications/{notificationId} {
+      allow get: if isVerifiedUser()
+        && isValidId(notificationId)
+        && (
+          resource.data.recipientUid == request.auth.uid
+          || (resource.data.targetScope == 'admin' && isStaffOrAdmin())
+        );
+      allow list: if isVerifiedUser()
+        && (
+          resource.data.recipientUid == request.auth.uid
+          || (resource.data.targetScope == 'admin' && (isBootstrappedAdmin() || isStaffOrAdmin()))
+        );
+      allow create: if isVerifiedUser()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().id == notificationId
+        && incoming().actorUid == request.auth.uid
+        && incoming().read == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().targetScope == 'admin' && incoming().recipientUid == 'admins')
+          || (incoming().targetScope == 'user' && isStaffOrAdmin())
+          || (incoming().targetScope == 'user' && incoming().recipientUid == request.auth.uid)
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().targetScope == existing().targetScope
+        && incoming().actorUid == existing().actorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])
+        && (
+          existing().recipientUid == request.auth.uid
+          || (existing().targetScope == 'admin' && isStaffOrAdmin())
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(notificationId)
+        && (existing().recipientUid == request.auth.uid || isAdmin());
+    }
+
+    // Audit Logs: immutable append-only log for staff & admin actions
+    match /audit_logs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && isAdmin();
+      allow list: if isVerifiedUser() && (isBootstrappedAdmin() || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isStaffOrAdmin();
+      allow update, delete: if false;
+    }
+  }
+}

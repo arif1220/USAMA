@@ -1,0 +1,6 @@
+{
+  "name": "Usama Motors — Certified Luxury & Pre-Owned Car Dealership",
+  "description": "Curated automotive dealership storefront with live inventory search, financing calculator, role-based user access control, real-time notifications, and full admin management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

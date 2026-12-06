@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Cinzel', Georgia, serif;
+    --font-royal: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+    --font-script: 'Great Vibes', cursive;
+    --font-sans: 'Outfit', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    --gold-bg: #fbf6e8;
+    --gold-surface: #fffef9;
+    --gold-cream: #f4e9cc;
+    --gold-ink: #1c1508;
+    --gold-muted: #5a4622;
+    --gold-accent: #b8860b;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: var(--gold-bg);
+    color: var(--gold-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-royal {
+    font-family: var(--font-royal);
+  }
+
+  .font-script {
+    font-family: var(--font-script);
+  }
+
+  .font-sans-ui {
+    font-family: var(--font-sans);
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes shimmerGold {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.gold-gradient-text {
+  background: linear-gradient(90deg, #8b6107 0%, #d4af37 45%, #7c5404 75%, #c99a2e 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmerGold 8s linear infinite;
+}
+
+.gold-foil-surface {
+  background: linear-gradient(135deg, #fffdf6 0%, #f8ecd0 52%, #efe0b6 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gold-gradient-text {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
